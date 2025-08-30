@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8">
+  <title>Szabadulószoba Időmérő</title>
+  <style>
+    body { font-family: sans-serif; text-align: center; margin-top: 50px; }
+    #timer { font-size: 48px; margin: 20px; }
+    button { padding: 15px 30px; font-size: 20px; }
+    button:disabled { background-color: #ccc; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <h1>Szabadulószoba Időmérő</h1>
+  <div id="timer">00:00:00</div>
+  <button id="stopButton" onclick="stopTimer()">Kész vagyunk!</button>
+
+  <script>
+    let startTime;
+    let interval;
+
+    // Ellenőrizzük, hogy van-e elmentett startTime
+    if (localStorage.getItem("startTime")) {
+      startTime = new Date(parseInt(localStorage.getItem("startTime")));
+    } else {
+      startTime = new Date();
+      localStorage.setItem("startTime", startTime.getTime());
+    }
+
+    interval = setInterval(updateTimer, 1000);
+
+    function updateTimer() {
+      let now = new Date();
+      let elapsed = Math.floor((now - startTime) / 1000);
+
+      let hours = String(Math.floor(elapsed / 3600)).padStart(2, '0');
+      let minutes = String(Math.floor((elapsed % 3600) / 60)).padStart(2, '0');
+      let seconds = String(elapsed % 60).padStart(2, '0');
+
+      document.getElementById("timer").innerText = `${hours}:${minutes}:${seconds}`;
+    }
+
+    function stopTimer() {
+      clearInterval(interval);
+      document.getElementById("stopButton").disabled = true;
+
+      let now = new Date();
+      let elapsed = Math.floor((now - startTime) / 1000);
+
+      // Töröljük a startTime-ot, hogy újrainduljon legközelebb
+      localStorage.removeItem("startTime");
+
+      sendTimeToSheet(elapsed);
+    }
+
+    async function sendTimeToSheet(elapsedSeconds) {
+      const scriptURL = 'https://script.google.com/macros/s/YOUR_SCRIPT_ID/exec'; // <-- Cseréld ki a saját URL-re!
+      const csapat = new URLSearchParams(window.location.search).get("csapat") || "Ismeretlen";
+
+      try {
+        const response = await fetch(scriptURL, {
+          method: 'POST',
+          body: new URLSearchParams({
+            'csapat': csapat,
+            'ido': elapsedSeconds
+          })
+        });
+
+        if (!response.ok) {
+          throw new Error(`Hiba: ${response.statusText}`);
+        }
+
+        alert("Idő sikeresen mentve!");
+      } catch (error) {
+        alert("Nem sikerült menteni az időt. Próbáld újra.");
+        console.error("Fetch hiba:", error);
+      }
+    }
+  </script>
+</body>
+</html>
